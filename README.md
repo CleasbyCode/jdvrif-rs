@@ -1,48 +1,60 @@
 # jdvrif-rs
 
-***This is an experimental Rust port of my C++ steganography tool [***jdvrif***](https://github.com/CleasbyCode/jdvrif)***
+***This is an experimental Rust port of my C++ steganography tool [jdvrif](https://github.com/CleasbyCode/jdvrif).***
 
 ***jdvrif-rs*** is a steganography command-line tool for concealing and extracting any file type via a **JPG** image.
 
 ![Demo Image](https://github.com/CleasbyCode/jdvrif-rs/blob/main/demo_image/jrif_28f210990.jpg)  
-***Demo Image -*** ***KEY: Re93-rFt3-m5pJ-coJx-7ewF-FNQS***
+***Demo Image —*** ***KEY: Re93-rFt3-m5pJ-coJx-7ewF-FNQS***
 
-Your data file is compressed with ***flate2/zlib***, then encrypted with ***XChaCha20-Poly1305*** (***libsodium*** secretstream, via the Rust [***alkali***](https://github.com/tom25519/alkali) bindings) under a key derived by ***Argon2id*** from a randomly generated ***recovery KEY***, and finally embedded in the cover image. The KEY is ***128-bit***, printed as 24 Base58 characters (*letters and digits*) in six groups of four (e.g. `Jgoe-TsV4-hWLD-SMP9-PJt7-nPTd`; the last two characters are a typo check). It is displayed once, at the end of ***conceal***, and is never stored anywhere: without it the concealed file cannot be recovered.
+Your data file is compressed into RFC 1950 zlib streams with ***flate2*** (_using its pure-Rust **miniz_oxide** backend_), then encrypted with ***XChaCha20-Poly1305*** (***libsodium*** secretstream, via the Rust [***alkali***](https://github.com/tom25519/alkali) bindings) under a 256-bit key derived by ***Argon2id*** from a randomly generated ***recovery KEY***, and finally embedded in the cover image. The KEY is ***128-bit***, printed as 24 Base58 characters (*letters and digits*) in six groups of four (e.g. `Jgoe-TsV4-hWLD-SMP9-PJt7-nPTd`; the last two characters are a typo check). It is displayed once, at the end of ***conceal***, and is never stored anywhere: without it the concealed file cannot be recovered.
 
-Using the ***default conceal mode***, you can conceal any file type, with the finished image capped at ***2GiB***. The other platform conceal modes and the compatible social media sites (*listed below*) have their own ***much smaller*** size limits and other requirements.
+Using the ***default conceal mode***, you can conceal any file type, with the finished image capped at ***2 GiB***. The other platform conceal modes and the compatible social media sites (*listed below*) have their own ***much smaller*** size limits and other requirements.
 
 ***jdvrif-rs*** is ***format-compatible*** with the C++ ***jdvrif***: images concealed by either build can be recovered by the other, in every mode. Output images are not byte-identical between the two, by design — the recovery KEY, the Argon2id salt and the secretstream header are random.
 
-There is also a [***Web edition***](https://cleasbycode.co.uk/jdvrif/app/), which you can use immediately, as a convenient alternative to downloading and compiling the CLI source code. Web file uploads are limited to **20MiB**.
+There is also a [***Web edition***](https://cleasbycode.co.uk/jdvrif/app/), which you can use immediately, as a convenient alternative to downloading and compiling the CLI source code. Web file uploads are limited to **20 MiB**.
 
-***jdvrif-rs*** partly derives from the ***[technique implemented](https://www.vice.com/en/article/bj4wxm/tiny-picture-twitter-complete-works-of-shakespeare-steganography)*** by security researcher ***[David Buchanan](https://www.da.vidbuchanan.co.uk/).***
+***jdvrif-rs*** partly derives from the ***[technique implemented](https://www.vice.com/en/article/bj4wxm/tiny-picture-twitter-complete-works-of-shakespeare-steganography)*** by security researcher ***[David Buchanan](https://www.da.vidbuchanan.co.uk/)***.
 
 ## How jdvrif-rs conceals data
 
-Unlike the common [***LSB***](https://ctf101.org/forensics/what-is-stegonagraphy/) (*Least Significant Bit*) steganography method of concealing data within the pixels of a cover image, ***jdvrif-rs*** mostly hides data within ***application segments*** of a ***JPG*** image (ICC, EXIF, XMP, etc).
+Unlike the common [***LSB***](https://ctf101.org/forensics/what-is-stegonagraphy/) (*Least Significant Bit*) steganography method of concealing data within the pixels of a cover image, ***jdvrif-rs*** mostly hides data within ***application segments*** of a ***JPG*** image (ICC, EXIF, XMP, etc.).
 
-| Conceal&nbsp;Mode | Storage Method | Compatible Platforms |
+| &nbsp;&nbsp;&nbsp;&nbsp;Conceal&nbsp;Mode&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;Storage Method&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;Compatible Platforms&nbsp;&nbsp;&nbsp;&nbsp; |
 | :---: | :---: | :---: |
-| *(no option)* | APP2/ICC Profile Segments | X-Twitter, Tumblr, Mastodon,<br>Pixelfed, PostImage, ImgBB,<br>ImgPile, Flickr |
-| ***-b*** | Framed EXIF / Photoshop / XMP Segments | ***Bluesky*** only |
-| ***-r*** | JPEG DCT Coefficients (***QIM***) | ***Reddit***, also ***\*Mastodon***<br>*(output ≤ 16MiB and ≤ 3840x2160 pixels) |
-| ***-x*** | JPEG DCT Coefficients (***J-UNIWARD/STC***) | ***X-Twitter*** only |
+| &nbsp;&nbsp;&nbsp;&nbsp;*(default&nbsp;/&#8288;&nbsp;no&nbsp;option)*&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;APP2/ICC Profile Segments&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;***X-Twitter***, ***Tumblr***, ***Mastodon***,<br>***Pixelfed***, ***PostImage***, ***ImgBB***,<br>***ImgPile***, ***Flickr*** & ***\*Bluesky***<br>*\*&#8288;(output&nbsp;image&nbsp;≤&nbsp;2,000,000&nbsp;Bytes&nbsp;[~1.9&nbsp;MiB])*&nbsp;&nbsp;&nbsp;&nbsp; |
+| &nbsp;&nbsp;&nbsp;&nbsp;***-b***&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;Framed&nbsp;EXIF,&nbsp;Photoshop&nbsp;&amp; XMP&nbsp;Segments&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;***Bluesky*** only *(Legacy Method)*&nbsp;&nbsp;&nbsp;&nbsp; |
+| &nbsp;&nbsp;&nbsp;&nbsp;***-r***&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;JPEG DCT Coefficients (***QIM***)&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;***Reddit***, ***\*Mastodon*** & ***\*\*Bluesky***<br>*\*&#8288;(output&nbsp;image&nbsp;≤&nbsp;16&nbsp;MiB&nbsp;and&nbsp;≤&nbsp;8.3&nbsp;megapixels)*<br>*\*&#8288;\*&#8288;(output&nbsp;image&nbsp;≤&nbsp;2,000,000&nbsp;Bytes&nbsp;[~1.9&nbsp;MiB])*&nbsp;&nbsp;&nbsp;&nbsp; |
+| &nbsp;&nbsp;&nbsp;&nbsp;***-x***&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;JPEG&nbsp;DCT&nbsp;Coefficients (***J-&#8288;UNIWARD/&#8288;STC***)&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;***X-Twitter*** & ***\*Bluesky***<br>*\*&#8288;(output&nbsp;image&nbsp;≤&nbsp;2,000,000&nbsp;Bytes&nbsp;[~1.9&nbsp;MiB])*&nbsp;&nbsp;&nbsp;&nbsp; |
 
-The two platform exceptions to the default segment storage method are ***Reddit*** and ***X-Twitter***. Both have their own conceal mode, and neither of those modes uses metadata segments at all: ***-r*** and ***-x*** carry the payload in the ***JPG*** image's DCT coefficients instead.  
+Embedded data size limits for the platforms using the default ***APP2/ICC Profile Segments*** storage method can be found in the [Compatible Platforms](#Compatible-Platforms) section.  
 
-***Reddit*** re-encodes uploaded images and discards the metadata segments the default mode relies on, so ***-r*** is the only mode that works there. ***X-Twitter*** does preserve a single, small ICC segment, so the default mode still works on that platform, but only for a tiny payload (~10KiB).
+For compatibility reasons, posting an image to the ***Bluesky*** platform requires the ***create_bsky_post.py*** script, found in the ***src/bsky*** folder of this repo. There is more information about the use of this script later in this readme.
+
+The two platform exceptions to the default segment storage method are ***Reddit*** and ***X-Twitter***. Both have their own conceal mode, and neither of those modes uses metadata segments at all: ***-r*** and ***-x*** carry the payload in the ***JPG*** image's DCT coefficients instead.
+
+***Reddit*** re-encodes uploaded images and discards the metadata segments the default mode relies on, so ***-r*** is the only mode that works on ***Reddit***.  
+
+***X-Twitter*** does preserve a single, small ICC segment, so the default mode still works on that platform, but only for a tiny payload (~10 KiB).
 
 For the ***Reddit*** conceal mode (***-r***), we use the [***QIM steganography method***](https://ieeexplore.ieee.org/document/923725) (*JPEG DCT-domain Quantization Index Modulation*), as this is the only storage method that currently works for ***Reddit***. The cover is transcoded to baseline Q75 4:2:0 and the payload is carried in its luminance DCT blocks.
 
-To maximise storage capacity for the ***Reddit*** platform, use a cover image with large dimension sizes, **2048x2048**, **4096x4096**, **8192x8192 (max)**, etc.  
+To maximise storage capacity for the ***Reddit*** platform, use a cover image with large dimensions: **2048x2048**, **4096x4096**, **8192x8192 (max)**, etc.
 
-Quality of cover image is not important for this method and should be kept basic for the largest dimensions to help minimise cover image file size. This steganography method is also compatible for posting on Mastodon, as long as the output image does not exceed 16MiB and the image dimensions do not exceed 3840x2160.
+Quality of the cover image is not important for this method and should be kept basic for the largest dimensions to help minimise cover image file size.  
 
-While the ***X-Twitter*** platform can use the default method provided by ***jdvrif-rs***, where data is concealed within APP2/ICC segments, ***X-Twitter*** limits this to a single ICC segment with a maximum size of just **~10KiB**.
+This steganography method is also compatible for posting on ***Mastodon*** and ***Bluesky***. For ***Mastodon*** the output image must not exceed **16 MiB** and have no more than 8.3 megapixels (3840x2160 worth of pixels, in any shape: 2160x3840 and 2880x2880 also pass). For ***Bluesky*** the output image size must not exceed **2,000,000 Bytes** (**~1.9MiB**)
 
-To potentially carry more than that **~10KiB**, use the ***X-Twitter*** platform conceal mode (***-x***). It abandons metadata segments entirely — nothing is written to an ICC profile — and instead uses the [***adaptive J-UNIWARD steganography method with Syndrome-Trellis Coding (STC)***](https://www.google.com/search?q=adaptive+J-UNIWARD+steganography+method+with+Syndrome-Trellis+Coding+(STC)). The cover is transcoded to progressive 4:2:0 at its source-derived quality (capped at **Q97**).
+While the ***X-Twitter*** platform can use the default method provided by ***jdvrif-rs***, where data is concealed within APP2/ICC segments, ***X-Twitter*** limits this to a single ICC segment with a maximum size of just **~10 KiB**.
 
-To maximise storage capacity for the ***X-Twitter*** platform, use a high quality/detailed cover image with large dimension sizes, **1024x1024**, **2048x2048**, **4096x4096 (max)**, etc.
+To potentially carry more than **~10 KiB**, use the ***X-Twitter*** platform conceal mode (***-x***). It abandons metadata segments entirely — nothing is written to an ICC profile — and instead uses adaptive [***J-UNIWARD***](https://doi.org/10.1186/1687-417X-2014-1) distortion costs with [***Syndrome-Trellis Coding (STC)***](https://doi.org/10.1109/TIFS.2011.2134094).  
+
+The cover is prepared as progressive YCbCr 4:2:0 at its source-derived quality (capped at **Q97**): existing YCbCr 4:2:0 covers at Q97 or below stay in the DCT coefficient domain, while other layouts or higher qualities are transcoded.  
+
+This method is also compatible for posting on ***Bluesky*** as long as the output image does not exceed **2,000,000** (**~1.9MiB**).
+
+To maximise storage capacity for the ***X-Twitter*** platform, use a high-quality/detailed cover image with large dimensions: **1024x1024**, **2048x2048**, **4096x4096 (max)**, etc.
 
 The ***-r*** and ***-x*** carriers encrypt your data and key its location to your recovery KEY using ***Argon2id***, but embedding still alters the image's DCT statistics, so dedicated steganalysis may reveal that an image carries hidden data.
 
@@ -52,21 +64,28 @@ Both DCT modes carry far less data than the default mode, so use ***capsize*** t
 
 ## Requirements & Compilation (Linux)
 
-***Linux only*** (*x86_64 / aarch64*): the port uses `sendfile(2)`, `termios` KEY entry, `O_TMPFILE` staging via `/proc/self/fd`, and Unix path APIs. Non-Linux targets fail the build deliberately.
+***64-bit Linux only*** (*with CET / PAC-BTI control-flow hardening on `x86_64` and `aarch64`*): the port uses `sendfile(2)`, `termios` KEY entry, `O_TMPFILE` staging via `/proc/self/fd` (*with a duplicated-descriptor fallback when `/proc` is unavailable*), and Unix path APIs. Non-Linux and non-64-bit targets fail the build deliberately.
 
-You need a **Rust toolchain** (*install via [rustup](https://rustup.rs)*) and a **C++ compiler** — the ***-r*** and ***-x*** DCT carriers are the C++ implementations from ***jdvrif***, compiled by `build.rs` behind narrow C ABIs so that the on-image formats stay exactly interoperable. The native libraries required are **libsodium** (*located through alkali with `pkg-config`*) and **libjpeg-turbo** (*both the `turbojpeg` and `libjpeg` APIs*). No system zlib is needed: compression is provided by ***flate2***'s pure-Rust ***miniz_oxide*** backend. **OpenMP** is enabled automatically for the ***-x*** J-UNIWARD cost pass when building the carriers with GCC; Clang uses the sequential fallback.
+You need a **Rust toolchain** (*install via [rustup](https://rustup.rs)*) and a **C++ compiler** with the same floor as ***jdvrif*** — **GCC 14 or newer**, or **Clang 18 or newer** paired with **libstdc++ 14 or newer** (*libc++ lacks the `std::views::zip`, `chunk` and `enumerate` the carriers use*) — because the ***-r*** and ***-x*** DCT carriers are the C++ implementations from ***jdvrif***, compiled by `src/build.rs` behind narrow C ABIs so that the on-image formats stay exactly interoperable. The native libraries required are **libsodium** (*located through alkali with `pkg-config`*) and **libjpeg-turbo** (*both the `turbojpeg` and `libjpeg` APIs*). No system zlib is needed: compression is provided by ***flate2***'s pure-Rust ***miniz_oxide*** backend. No OpenMP is needed: the ***-x*** and ***-r*** carrier stages run on standard C++ threads, and data files of 16 MiB or more are compressed on several threads (*up to 32*) when more than one CPU is available. The carrier stages size their thread count by the CPUs the process may use, honouring `OMP_NUM_THREADS` and `OMP_THREAD_LIMIT` if set; building with `JDVRIF_SERIAL_CARRIERS=ON cargo build --release --locked` runs them on one thread.
 
 ```console
 $ sudo apt update
 $ sudo apt install g++ curl pkg-config libsodium-dev libturbojpeg0-dev libjpeg-dev
 
+$ g++ --version   # confirm the reported version is 14 or newer
+
 $ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 $ source "$HOME/.cargo/env"
 
+$ git clone https://github.com/CleasbyCode/jdvrif-rs.git
+$ cd jdvrif-rs
+
 $ cargo build --release --locked
 
-$ sudo cp target/release/jdvrif-rs /usr/bin
+$ sudo cp target/release/jdvrif-rs /usr/local/bin
 ```
+
+If your distribution ships GCC 14 as a versioned package, install `g++-14` and build with `CXX=g++-14 cargo build --release --locked`.
 
 ## Usage
 
@@ -96,7 +115,7 @@ Encrypting...
 Embedding...
  ✓ 1 ICC_PROFILE (APP2) segment.
 Writing output image...
- ✓ 36.4KiB.
+ ✓ 36.8KiB.
 
 Platform compatibility for output image:-
 
@@ -108,6 +127,9 @@ Platform compatibility for output image:-
  ✓ ImgBB
  ✓ ImgPile
  ✓ Flickr
+ ✓ Bluesky
+
+You must use the "create_bsky_post.py" script (found in the repo src/bsky folder) to post the image to Bluesky.
 
 Recovery KEY: [***Jgoe-TsV4-hWLD-SMP9-PJt7-nPTd***]
 
@@ -136,18 +158,17 @@ Writing output file...
  ✓ your_secret_file.doc (6KiB).
 
 Complete! Please check your file.
-
 ```
 
 jdvrif-rs ***mode*** arguments:
 
   ***conceal*** - Compresses, encrypts and embeds your secret data file within a ***JPG*** cover image.  
-  ***recover*** - Decrypts, uncompresses and extracts the concealed data file from a ***JPG*** cover image (*recovery KEY required*).  
+  ***recover*** - Decrypts, uncompresses and extracts the concealed data file from an embedded image (*recovery KEY required; accepts `.jpg`, `.jpeg`, `.jfif`, `.png`, and filenames without an extension; the embedded format is identified from the file contents*).  
   ***capsize*** - Reports the carrier capacity of a cover image for ***-r*** or ***-x*** mode. No image is saved.
 
 Requirements for the cover image:
 
-● JPEG only, at least **400x400** pixels, and either grayscale or YCbCr colour — CMYK/YCCK images must be converted to RGB first.
+● JPEG only (`.jpg`, `.jpeg`, `.jfif`), at least **400x400** pixels, and grayscale, YCbCr or RGB colour — CMYK/YCCK images must be converted to RGB first. ***-r*** also needs at least **3,264** 8x8 pixel blocks (**464x464** for a square cover), one per header bit copy (192 header bits × 17 copies = 3,264 blocks).
 
 ● Default and ***-b*** upper dimensions are **4096x4096px**; ***-r*** uses **8192x8192px**, while ***-x*** is also capped at **4096x4096px**.
 
@@ -155,48 +176,44 @@ Requirements for the cover image:
 
 Requirements for the secret data file:
 
-● The embedded filename must be no longer than **20 bytes**, must not begin with `.` or `-` or end with a space or `.`, and must be valid UTF-8 without control or bidirectional-formatting characters or any of `/ \ : * ? " < > |`. The name is stored in the image and restored on ***recover***.
+● The embedded filename must be no longer than **20 bytes**, must not begin with `.` or `-` or end with a space or `.`, and must be valid UTF-8 without control characters, bidirectional-formatting or other default-ignorable characters, non-ASCII whitespace, or any of `/ \ : * ? " < > |`. The name is stored in the image and restored on ***recover***.
 
-● Your data file is compressed before encryption, and the compressed form is kept only when it is smaller than the original; otherwise the file is stored as-is. In the default and ***-b*** modes, a data file larger than **10MiB** skips the compression attempt when its header shows an already-compressed format (*ZIP, 7-Zip, RAR, gzip, MP4, MKV, MP3, JPG, PNG, etc*). The file's contents decide, not its extension, so a renamed archive is still recognised. ***-b*** mode always stores the compressed form. For anything destined for a small platform limit, consider compressing it yourself first (*zip, rar, 7z, etc.*) so that you know its exact stored size.
+● Your data file is compressed before encryption. In the default, ***-r*** and ***-x*** modes the compressed form is kept only when it is smaller than the original; otherwise the file is stored as-is. ***-b*** mode always compresses and always stores the compressed form. In the default mode only, a data file larger than **10 MiB** skips the compression attempt when its header shows an already-compressed format (*ZIP, 7-Zip, RAR, gzip, MP4, MKV, MP3, JPG, PNG, etc.*) or, failing that, when 32 sampled 32 KiB windows of it do not compress by at least 1%. The file's contents decide, not its extension, so a renamed archive is still recognised. For anything destined for a small platform limit, consider compressing it yourself first (*zip, rar, 7z, etc.*) so that you know its exact stored size.
 
 ## Compatible Platforms
 
-\******************   
-Note: ***Bluesky*** now saves images as ***WEBP*** by default. 
+> [!IMPORTANT]
+> For ***Bluesky*** recovery, download the **original uploaded image** using the link supplied by `create_bsky_post.py`. The script uploads the image byte for byte, preserving its embedded data on the account's Personal Data Server (PDS).
+>
+> Saving the image displayed by Bluesky downloads a processed CDN copy. 
+>
+> Use `--original-link-in-post` to include a clickable original-image download link in the post body, or `--original-link-in-alt` to include it in the image's alt text. See [Posting and downloading Bluesky images](#posting-and-downloading-bluesky-images).
 
-To save an image as ***JPG***, so that you can still recover concealed data with ***jdvrif-rs***:-  
+_Posting size limit measured by the **combined** embedded output image size (**optimised cover image + ICC framing + encrypted stored payload**)_:
 
-First click the image in the post to open it, then right-click on the image. From the menu, select ***Open image in new tab***.  
+● ***Flickr*** (**200 MiB**), ***ImgPile*** (**100 MiB**), ***ImgBB*** (**32 MiB**), ***PostImage*** (**32 MiB**), ***Pixelfed*** (**15 MiB**), ***Bluesky*** (**2,000,000 Bytes** (**1.9MiB**)).
 
-Select the new tab and within the address bar, move to the end of the address and add ***@jpg*** then hit enter.  
-Right-click the image and from the menu select ***Save image...***  
+_Size limit governed primarily by the **embedded ICC segment budget** (including the ~851-byte ICC header and encryption framing)_:
 
-Your image should now be downloaded as a ***JPG***, which will now work with ***jdvrif-rs***.
-         
-If you want a tool to conceal data using ***WEBP*** images to post on ***Bluesky*** you can use my ***WEBP*** steganography CLI tool ***[wbpdv](https://github.com/CleasbyCode/wbpdv)***  
-\******************
+● ***Mastodon*** (**~6 MiB** - up to 100 ICC segments; **16 MiB** total upload image size), ***Tumblr*** (**~64 KiB** single ICC segment), ***X-Twitter*** (**~10 KiB** single ICC segment / default method; 5 MiB total image cap).
 
-*Posting size limit measured by the ***combined*** size of the ***cover image*** + ***compressed data file:****  
+For example, with ***Mastodon***, if your optimised cover image is **1 MiB** you can still embed a payload up to the **~6 MiB** segment limit.
 
-● ***Flickr*** (**200MiB**), ***ImgPile*** (**100MiB**), ***ImgBB*** (**32MiB**), ***PostImage*** (**32MiB**), ***Pixelfed*** (**15MiB**).
+**Platforms with their own conceal mode:**
 
-*Size limit measured ***only*** by the ***compressed data file size:****  
+● ***Bluesky*** (***-b option***). This is now a legacy method as all conceal modes can now be posted to ***Bluesky***. It will still be kept and maintained within ***jdvrif-rs***.  
 
-● ***Mastodon*** (**~6MiB**), ***Tumblr*** (**~64KiB**), ***X-Twitter*** (**~10KiB / default method**).  
+The finished "*file-embedded*" output ***JPG*** image must not exceed **2,000,000 bytes (~1.9 MiB)**, so the optimised cover image, segment headers, Base64 expansion (for XMP overflow), and encrypted payload share one budget. The encrypted payload on its own must not exceed **175,104 bytes (~171 KiB)** (*compressed data plus filename prefix and encryption framing*).  
 
-For example, with ***Mastodon***, if your cover image is **1MiB** you can still embed a data file up to the **~6MiB** size limit.
+A cover image already at 2,000,000 bytes leaves no room at all, so keep the cover smaller than the limit by the size of your compressed data file plus segment and Base64 overhead (*up to ~15 KiB extra when overflowing into XMP*). Use "***create_bsky_post.py***" to upload these images, then download the original through its supplied link for recovery. See [Posting and downloading Bluesky images](#posting-and-downloading-bluesky-images).
 
-**Other: platforms with their own conceal mode:**
+● ***Reddit*** (***-r option***). The cover image and the data file must each be no larger than **20 MiB**, but the actual carrier capacity of the cover image is ***much smaller*** and depends on its dimensions. Use `jdvrif-rs capsize -r` to measure it.
 
-● ***Bluesky*** (***-b option***). The finished "*file-embedded*" ***JPG*** must not exceed **2,000,000 bytes (~1.9MiB)**, so the cover image and the compressed data file share one budget. The compressed data file on its own must not exceed **~171KiB**. A cover image already at 2,000,000 bytes leaves no room at all, so keep the cover smaller than the limit by at least the size of your compressed data file. The "***create_bsky_post.py***" script is required to post these images on ***Bluesky***. *More info on this script further down the page.*
+● ***X-Twitter*** (***-x option***). The cover image and the data file must each be no larger than **5 MiB**, and the cover must not exceed **4096x4096** pixels. The actual carrier capacity is ***much smaller*** and depends on image quality and dimensions. Use `jdvrif-rs capsize -x` to measure it.
 
-● ***Reddit*** (***-r option***). The cover image and the data file must each be no larger than **20MiB**, but the actual carrier capacity of the cover image is ***much smaller*** and depends on its dimension sizes. Use `jdvrif-rs capsize -r` to measure it.
+In the default and ***-b*** modes, the cover image file may be up to **8 MiB**; it is then losslessly optimised, and the optimised cover must not exceed **4 MiB** in the default mode or **2,000,000 bytes** in ***-b*** mode.
 
-● ***X-Twitter*** (***-x option***). The cover image and the data file must each be no larger than **5MiB**, and the cover must not exceed **4096x4096** pixels. The actual carrier capacity is ***much smaller*** and depends on image quality and dimension sizes. Use `jdvrif-rs capsize -x` to measure it.
-
-In the default and ***-b*** modes, the cover image is also losslessly optimized before use and must not exceed **4MiB** after that step.
-
-For platforms such as ***X-Twitter***, ***Reddit*** & ***Tumblr***, which have small data size limits, you may want to focus on data that compresses well, such as text files, etc.  
+For platforms such as ***X-Twitter***, ***Reddit*** & ***Tumblr***, which have small data size limits, you may want to focus on data that compresses well, such as text files, etc.
 
 https://github.com/user-attachments/assets/af330d09-f65d-4f75-8290-883078be34b3
 
@@ -204,7 +221,7 @@ https://github.com/user-attachments/assets/fc454d42-0240-4864-b44b-ce5ef7cfd94c
 
 ## Checking capacity with capsize
 
-***capsize*** prepares the cover image exactly as ***conceal*** would, then reports how much encrypted payload it can carry. Nothing is written to disk. Use ***-r*** for the ***Reddit*** carrier and ***-x*** for the ***X-Twitter*** carrier (***-x*** is the default if no option is given).
+***capsize*** reports how much encrypted payload a cover image can carry. Nothing is written to disk. With ***-x*** it prepares the cover exactly as ***conceal*** would and counts the capacity from the resulting carrier. With ***-r*** it validates the cover and fully decodes its scans, then computes the capacity from its dimensions without transcoding it to the Q75 carrier, so it cannot check the transcoded image against ***Reddit***'s 20 MiB upload limit: ***conceal -r*** still makes that check. Use ***-r*** for the ***Reddit*** carrier and ***-x*** for the ***X-Twitter*** carrier (***-x*** is the default if no option is given).
 
 ```console
 $ jdvrif-rs capsize -r basic_img_large_dims.jpg
@@ -218,57 +235,111 @@ Conservative maximum stored payload capacity with a 20-byte filename:  436792 by
 Recommended  maximum stored payload capacity with a 20-byte filename:  435768 bytes (~425KiB).
 ```
 
-The figure reported is the total encrypted ***envelope*** capacity, not a raw secret-file limit: the filename, encryption and recovery metadata consume 95 to 114 bytes for a single-frame payload, and larger payloads add framing overhead. Don't aim at the theoretical limit — where capacity allows, keep the stored payload at least **1KiB** below the conservative maximum. The size check performed by ***conceal*** is the authoritative one.
+The figure reported is the total encrypted ***envelope*** capacity, not a raw secret-file limit: the filename, encryption and recovery metadata consume 95 to 114 bytes for a single-frame payload, and larger payloads add framing overhead. Don't aim at the theoretical limit — where capacity allows, keep the stored payload at least **1 KiB** below the conservative maximum. The size check performed by ***conceal*** is the authoritative one.
 
 ## Conceal mode platform options
 
 To create compatible "*data-concealed*" ***JPG*** images for posting on the ***Reddit*** platform, you must use the ***-r*** option with ***conceal*** mode.
-  ```console
-  $ jdvrif-rs conceal -r my_image.jpg hidden.doc
+
+```console
+$ jdvrif-rs conceal -r my_image.jpg hidden.doc
 ```
 
-  These images are compatible for posting on ***Reddit***. They also work on ***Mastodon*** when the output image is no larger than **16MiB** and has no more than **8.3 megapixels** (*3840x2160 pixels*); the platform compatibility report after conceal tells you which applies. Your embedded data file will be lost if posted on any other platform.  
-  
-  When saving/downloading an image from ***Reddit*** make sure to click on the image within the post to fully expand it before saving.  
+These images are compatible for posting on ***Reddit***. They also work on ***Mastodon*** when the output image is no larger than **16 MiB** and has no more than **8.3 megapixels** (*3840x2160 pixels*); the platform compatibility report after conceal tells you which applies. Your embedded data file will be lost if posted on any other platform.
 
- https://github.com/user-attachments/assets/ead3c34c-dd9a-4018-9ea3-0746fbdfdb8b
+When saving/downloading an image from ***Reddit*** make sure to click on the image within the post to fully expand it before saving.
+
+https://github.com/user-attachments/assets/ead3c34c-dd9a-4018-9ea3-0746fbdfdb8b
 
 To create compatible "*data-concealed*" ***JPG*** images for posting on the ***X-Twitter*** platform using the J-UNIWARD steganography method, you must use the ***-x*** option with ***conceal*** mode.
-  ```console
-  $ jdvrif-rs conceal -x my_image.jpg hidden.doc
+
+```console
+$ jdvrif-rs conceal -x my_image.jpg hidden.doc
 ```
 
-  These images are only compatible for posting on ***X-Twitter***. Your embedded data file will be lost if posted on a different platform.  
-  
-  When saving/downloading an image from ***X-Twitter*** make sure to click on the image within the post to fully expand it before saving.  
+These images are only compatible for posting on ***X-Twitter***. Your embedded data file will be lost if posted on a different platform.
 
-To create compatible "*file-embedded*" ***JPG*** images for posting on the ***Bluesky*** platform, you must use the ***-b*** option with ***conceal*** mode.
-  ```console
-  $ jdvrif-rs conceal -b my_image.jpg hidden.doc
+When saving/downloading an image from ***X-Twitter*** make sure to click on the image within the post to fully expand it before saving.
+
+### Posting and downloading Bluesky images
+
+Create the embedded ***JPG*** using ***conceal -b***:
+
+```console
+$ jdvrif-rs conceal -b my_image.jpg hidden.doc
 ```
 
-  These images are only compatible for posting on ***Bluesky***. Your embedded data file will be removed if posted on a different platform.
- 
-  You are also required to use the Python script [create_bsky_post.py](https://github.com/CleasbyCode/jdvrif/blob/main/src/bsky/create_bsky_post.py) (found in the repo ***src/bsky*** folder) to post the image to ***Bluesky***.
-  It will not work if you post images to ***Bluesky*** via the browser site or mobile app.  
+Post the resulting `jrif_....jpg` using [create_bsky_post.py](https://github.com/CleasbyCode/jdvrif-rs/blob/main/src/bsky/create_bsky_post.py), in the repo's ***src/bsky*** folder (**Python 3.11 or newer**). The script uploads the original bytes, including the concealed data. Uploading through the Bluesky website or mobile app processes the image and removes the metadata needed for recovery.
 
-  To use the script, you will need to create an [***app password***](https://bsky.app/settings/app-passwords) from your ***Bluesky*** account. Pass your credentials through the environment rather than on the command line, where they would be visible to other local users via tools such as `ps`:
+Create an [***app password***](https://bsky.app/settings/app-passwords) in your Bluesky account. Pass credentials through the environment rather than the command line. The following commands run from the Rust repository root:
 
-  ```console
-  $ pip install -r src/bsky/requirements.txt
+```console
+$ pip install -r src/bsky/requirements.txt
 
-  $ export ATP_AUTH_HANDLE='you.bsky.social'
-  $ read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && export ATP_AUTH_PASSWORD
+$ export ATP_AUTH_HANDLE='you.bsky.social'
+$ read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
 
-  $ python3 src/bsky/create_bsky_post.py \
-      --image jrif_3e1988793.jpg \
-      --alt-text "alt-text here [optional]" \
-      "standard post text here [required]"
+$ python3 src/bsky/create_bsky_post.py "Steg image test" \
+    --image jrif_3e1988793.jpg \
+    --alt-text "Description of the image" \
+    --original-link-in-post
 
-  $ unset ATP_AUTH_PASSWORD
+$ unset ATP_AUTH_PASSWORD
 ```
 
-  See `src/bsky/README.md` for the full set of options (*multiple images, replies, quote posts, link cards*) and for what the hardened fork of the script protects against.
+With `--original-link-in-post`, the script preserves any non-empty post text, adds a blank line when text is present, and appends:
+
+```text
+Use the following link to download this JPG image: <original-image URL>
+```
+
+The format label is `JPG`, `PNG`, `Webp`, or `GIF`, detected from the validated image contents rather than its filename. For a `jdvrif-rs` output image, this is `JPG`.
+
+The URL is marked as a **clickable link** in the published post, so viewers can open it directly. The script obtains the image CID during upload and constructs the link before creating the post; the original becomes publicly downloadable when the post references it.
+
+The complete post, including the added sentence and URL, must fit Bluesky's **300-grapheme / 3,000-byte** limits. These long URLs leave limited room for your own text. **`--original-link-in-post` supports only one image**: multiple original-image links cannot fit, so the script rejects that combination before login or upload. The script checks bytes and a conservative grapheme lower bound (exact for ASCII) locally, both before upload and with the completed URL; the PDS checks the exact Unicode grapheme limit. Text is not silently shortened. If the result is too long, shorten your text or use the alt-text option instead.
+
+To place the link in the image's alt text, replace `--original-link-in-post` with **`--original-link-in-alt`**. This preserves your description and appends a blank line, `Original image with embedded data:`, and the URL. Viewers can copy the URL from the alt text; whether it is clickable depends on their client. The combined description and link must fit the script's **2,000-character alt-text limit**, otherwise it stops before publishing and asks you to shorten the description.
+
+Both options require `--image`, can be used together on a single-image post, and work with images accompanying a quoted post. For multiple images (up to four), use `--original-link-in-alt` instead: repeat `--image` and supply one `--alt-text` per image if using alt text. Each image receives its own original download link in attachment order. Without either link option, the script still prints the download links and curl commands in the terminal, but does not add them to the post or alt text.
+
+The script prints `Creating post:` with a blank line before and after it. After a successful image post, it prints the new post's `uri` and `cid` as JSON, followed by the original download link(s) and an alternative curl command for each image. With `--original-link-in-post`, the download instructions look like this (the URL below is a placeholder):
+
+```text
+Important: Use the following URL to download the image from Bluesky (This link will also appear in the image post text on Bluesky):
+
+<original-image URL>
+
+Alternative download option using curl:
+
+curl --fail --location '<original-image URL>' --output image_69128425.jpg
+
+```
+
+Each curl filename has a randomly generated eight-digit suffix, such as `image_69128425.jpg`. Its extension (`.jpg`, `.png`, `.webp`, or `.gif`) comes from the validated image format. Copy and run the printed command to download the original; the script does not run curl itself. **The alternative curl instructions appear only in the terminal, not in the Bluesky post.** The parenthetical about appearing in the post text is shown only when `--original-link-in-post` is used.
+
+The printed post CID identifies the post record, **not the image**. Use the complete download link supplied by the script. It has this form:
+
+```text
+<PDS>/xrpc/com.atproto.sync.getBlob?did=<account-DID>&cid=<image-CID>
+```
+
+The script uses the account's PDS endpoint from the login's DID document when available, otherwise the configured upload service. Image-post stdout now contains JSON followed by download instructions, rather than a single JSON document.
+
+To recover the data, open the supplied link and save the original image, or download it with `curl` (replace `ORIGINAL_IMAGE_URL` with the complete link and keep the quotes):
+
+```console
+$ curl --fail --location 'ORIGINAL_IMAGE_URL' --output image_69128425.jpg
+$ jdvrif-rs recover image_69128425.jpg
+```
+
+No Bluesky login is required for the public download. If the browser saves the file under its CID **without an extension**, current `jdvrif-rs recover` accepts that filename directly; there is no need to rename it. Enter the recovery KEY from the original conceal operation when prompted.
+
+Keep the post available: deleting it can make the original blob unavailable even if a processed CDN copy remains cached. Downloading the original preserves what was uploaded; it cannot restore metadata already removed before upload. Do not use the displayed CDN image or an `@jpg` CDN URL for recovery.
+
+See [src/bsky/README.md](https://github.com/CleasbyCode/jdvrif-rs/blob/main/src/bsky/README.md) for all helper options (*multiple images, replies, quote posts, link cards*) and details of its validation and security protections.
+
+The earlier posting demo below does not show the new original-download-link options; follow the instructions above for downloading a recoverable image.
 
 https://github.com/user-attachments/assets/1daef508-d304-491f-bfe2-2cdbb5d62081
 
@@ -278,11 +349,11 @@ These are interop-neutral: both builds read each other's images in every mode.
 
 ● **Crypto.** The [***alkali***](https://github.com/tom25519/alkali) crate (*maintained libsodium bindings*) provides the same Argon2id (*INTERACTIVE cost*) KEY→encryption-key derivation and `crypto_secretstream` XChaCha20-Poly1305 primitives that the C++ build calls directly. Images are written and read in the `KDF5` format (*keyed by the 128-bit recovery KEY's raw bytes*), which records the Argon2id cost parameters in the image (*range-checked before the KEY is requested, since they drive an allocation and a work loop*).
 
-● **Compression.** This port uses ***flate2***/***miniz_oxide*** and always streams in 2MiB chunks, checking for cancellation each chunk. The C++ build additionally has a whole-buffer ***libdeflate*** fast path, capped at 128MiB so its peak memory and its one uninterruptible window stay bounded. Both pick the same levels (*fastest above 500MB, otherwise level 6 — level 9 measured 3.1x slower for 0.45% smaller output*) and both emit standard RFC 1950 zlib streams, so either build can recover the other's output. Compressed sizes can differ slightly.
+● **Compression.** This port uses ***flate2***/***miniz_oxide***. A data file of 16 MiB or more, with more than one CPU available, is cut into 1 MiB slices deflated in parallel; anything else streams in 2 MiB chunks, checking for cancellation each chunk. The C++ build also slices large files (_with **zlib**, priming each slice with the 32 KiB before it_), and additionally has a whole-buffer ***libdeflate*** fast path, capped at 128 MiB so its peak memory and its one uninterruptible window stay bounded. Both pick the same levels (*fastest above 500 MiB, otherwise level 6 — level 9 measured 3.1x slower for 0.45% smaller output*) and both emit standard RFC 1950 zlib streams, so either build can recover the other's output. Compressed sizes can differ slightly.
 
-● **Carrier code.** The ***-r*** and ***-x*** carriers are the C++ sources from ***jdvrif***, kept in `src/` beside the Rust code and compiled by `build.rs` behind a narrow C ABI. Rust keeps ownership of CLI validation, compression, key derivation, encryption, envelope construction, KEY handling, decryption, output naming and staging; the bridges are limited to libjpeg pixel/DCT and adaptive-carrier operations.
+● **Carrier code.** The ***-r*** and ***-x*** carriers are the C++ sources from ***jdvrif***, kept in `src/` beside the Rust code and compiled by `src/build.rs` behind a narrow C ABI. Rust keeps ownership of CLI validation, compression, key derivation, encryption, envelope construction, KEY handling, decryption, output naming and staging; the bridges are limited to libjpeg pixel/DCT and adaptive-carrier operations.
 
-● **Staging.** Intermediate files (*the deflated payload, the encrypted payload, the extracted ciphertext and the decrypted output*) live on inodes created with `O_TMPFILE` and are addressed through `/proc/self/fd`, so plaintext never appears as a directory entry and no staging file survives a `SIGKILL`. The recovered file is given its only name by `linkat(2)` at commit time. Where the filesystem lacks `O_TMPFILE`, the created-then-unlinked inode cannot be re-linked, so its contents are copied to a hidden `0600` temporary beside the output and renamed into place without replacement (*see [Security limitations](#security-limitations)*). The C++ build stages and publishes the same way.
+● **Staging.** Both builds share the same staging model: staged files (*the deflated payload, the decrypted output, and the final output image before commit*) live on inodes created with `O_TMPFILE` and are addressed through `/proc/self/fd` (*falling back to a duplicated descriptor with `pwrite(2)` when `/proc` is unavailable*), so plaintext never appears as a directory entry and no staging file survives a `SIGKILL`. Default-mode conceal streams ciphertext straight into the staged output image, Bluesky and the `-r`/`-x` carriers encrypt in memory, and recovery never stages extracted ciphertext (*default mode reads ciphertext in place; Bluesky and carrier modes decrypt from memory*). The recovered file is given its only name by `linkat(2)` at commit time. Where the filesystem lacks `O_TMPFILE` or hard links, or `/proc` is unavailable, the staged inode's contents are copied to a hidden `0600` temporary beside the output and renamed into place without replacement (*see [Security limitations](#security-limitations)*); this port copies that fallback temporary with `pread`/`write`, whereas the C++ build tries `sendfile(2)` first.
 
 ● **Output images** are not byte-identical between the two builds, because the recovery KEY, the Argon2id salt and the secretstream header are random.
 
@@ -313,11 +384,24 @@ When a KEY is entered, spaces, tabs and `-` are ignored and letters are case-sen
 | `8f3a1c5e9b2d4f60718293a4b5c6d7e8` | `Jgoe-TsV4-hWLD-SMP9-PJt7-nPTd` |
 | `ffffffffffffffffffffffffffffffff` | `YcVf-xkQb-6JRz-qk5k-F2tN-LvUM` |
 
-***Encryption key*** — Argon2id (*libsodium `crypto_pwhash`, ALG_ARGON2ID13*) with the 16 raw key bytes as the password and the salt and costs stored in the image (*metadata version KDF5*).
+***Encryption key (`KDF5`)*** — 32-byte output from Argon2id (*libsodium `crypto_pwhash`, `ALG_ARGON2ID13`*) with the 16 raw key bytes as the password and the 16-byte random salt and costs stored in the image's 56-byte `KDF5` region:
+
+```
+0..3    ASCII "KDF5"
+4       algorithm id (1 = Argon2id13)
+5       sentinel (0xA5)
+6..7    random filler
+8..23   16-byte Argon2id salt (must not equal "jdvrif-carrierv3")
+24..47  24-byte secretstream header
+48..51  Argon2id opslimit, big-endian u32
+52..55  Argon2id memlimit, big-endian u32
+```
+
+Conceal writes libsodium's `INTERACTIVE` preset (`opslimit = 2`, `memlimit = 64 MiB`). Recovery accepts `opslimit` from libsodium's minimum up to `16` and `memlimit` up to `512 MiB`, and rejects the reserved carrier salt.
 
 ***Carrier key (-r and -x)*** — the first 16 bytes of Argon2id(password = the 16 key bytes, salt = ASCII `jdvrif-carrierv3`, opslimit 2, memlimit 64 MiB, 32-byte output). For key bytes `000102…0f` it is `f3559f3f621bca57b955a0c2a772c7e1`.
 
-***Carrier positions (-r RQSTEG3, -x JXSTEG4)*** — every keyed value is `PRF(d, x) = SipHash-2-4(carrier_key, LE64(d) || LE64(x))`. Positions are a front-to-back Fisher–Yates shuffle of all candidate coefficients in scan order, drawing each swap from its own PRF call:
+***Carrier positions (-r RQSTEG3, -x JXSTEG4)*** — every keyed value is `PRF(d, x) = SipHash-2-4(carrier_key, LE64(d) || LE64(x))`. Positions are a front-to-back Fisher–Yates shuffle of all `n` (`n >= 1`) candidate coefficients in scan order, drawing each swap from its own PRF call:
 
 ```
 counter = 0
@@ -328,116 +412,131 @@ for i = 0 .. min(count, n - 1) - 1:
     swap(items[i], items[i + (w mod bound)])
 ```
 
-The first `count` items are the positions used, in order (*-x: the header's positions, then the payload's, from one shuffle; -r: one shuffle each for header and payload*). Each draw depends on the full 128-bit carrier key. Position draws use their own domain constants, separate from those for whitening and dither, so no position draw reuses a whitening or dither value. This hides *where* the data is. It does not stop statistical steganalysis from detecting that an image carries hidden data.
+The first `count` items are the positions used, in order (*-x: the header's positions, then the payload's, from one shuffle; -r: one shuffle each for header and payload*). Each draw depends on the full 128-bit carrier key. Position draws use their own domain constants, separate from those for whitening, dither and parity direction, so no position draw reuses a whitening or dither value:
+
+- ***-r (`RQSTEG3`)***: header layout `0x5251534c41594831`, payload layout `0x5251534c41595031`, header whitening/dither `0x4845414445527631`, payload whitening/dither `0x5041594c4f414431`.
+- ***-x (`JXSTEG4`)***: layout `0x4a58535445474c31`, header whitening `0x4a58535445474831`, payload whitening `0x4a58535445475031`, header direction `0x4a58535445474448`, payload direction `0x4a58535445474450`.
+
+This hides *where* the data is. It does not stop statistical steganalysis from detecting that an image carries hidden data.
 
 ## Security limitations
 
 ***jdvrif-rs*** encrypts and authenticates your data, but some exposure is outside what the program can control:
 
-● **Deleted temporary files are not wiped.** The intermediate files (*compressed, encrypted and decrypted data*) never get a visible name and are released when ***jdvrif-rs*** exits, but releasing a file frees its disk blocks without overwriting them, so the data can stay on the disk until that space is reused. On SSDs, journalling or copy-on-write filesystems, or with snapshots, overwriting would not reliably erase it either. Use full-disk encryption if this matters to you.
+● **Deleted temporary files are not wiped.** Staged temporary files (*compressed payloads on conceal, decrypted data on recover, and the output image before commit — default-mode conceal streams directly to the output image, Bluesky and `-r`/`-x` encrypt in memory, and recovery never stages extracted ciphertext*) never get a visible name and are released when ***jdvrif-rs*** exits, but releasing a file frees its disk blocks without overwriting them, so the data can stay on the disk until that space is reused. On SSDs, journalling or copy-on-write filesystems, or with snapshots, overwriting would not reliably erase it either. Use full-disk encryption if this matters to you.
 
-● **Memory.** Keys and plaintext buffers are wiped after use, and ***jdvrif-rs*** tries to turn off core dumps for itself and block other processes running as your user from reading its memory (*`PR_SET_DUMPABLE 0` and `RLIMIT_CORE 0`, for that run only*). This is best effort: if the system refuses either setting (*a seccomp filter in a sandbox or container, for example*), ***jdvrif-rs*** prints a warning and carries on without it. It does not lock its memory, so data in use can still be written to swap: use encrypted swap (*or none*) to cover that. A root user can read any process's memory.
+● **Memory.** Keys, KEY input buffers and cipher stream state are locked in RAM with `mlock(2)` on a best-effort basis, and keys and plaintext buffers are wiped after use; ***jdvrif-rs*** also tries to turn off core dumps for itself and block other processes running as your user from reading its memory (*`PR_SET_DUMPABLE 0` and `RLIMIT_CORE 0`, for that run only*). These protections are best effort: if the system refuses `PR_SET_DUMPABLE` or `RLIMIT_CORE` (*a seccomp filter in a sandbox or container, for example*), ***jdvrif-rs*** prints a warning and carries on without it, and `mlock(2)` can be refused under tight `RLIMIT_MEMLOCK` limits. Bulk plaintext, compression and Argon2id working buffers are not locked in RAM, so data in use can still be written to swap: use encrypted swap (*or none*) to cover that. A root user can read any process's memory.
 
-● **Interrupted recovery on some filesystems.** Where the filesystem lacks `O_TMPFILE` or hard links, the recovered file is first copied to a hidden `.jdvrif_publish_*.tmp` file (*mode 0600*) beside the output, then renamed into place. If ***jdvrif-rs*** is killed, crashes or loses power during that copy, the hidden file can be left behind holding some or all of the recovered data, so delete it. Ordinary errors and Ctrl+C remove it.
+● **Interrupted recovery on some filesystems.** Where the filesystem lacks `O_TMPFILE` or hard links, or `/proc` is unavailable, the recovered file is first copied to a hidden `.jdvrif_publish_*.tmp` file (*mode 0600*) beside the output, then renamed into place. If ***jdvrif-rs*** is killed, crashes or loses power during that copy, the hidden file can be left behind holding some or all of the recovered data, so delete it. Ordinary errors and Ctrl+C remove it.
 
 ## Tests
 
 ```console
-$ cargo test
+$ cargo test --locked
 ```
 
-`cargo test` covers the recovery KEY codec (*Base58 test vectors, check pair, malformed input, rejection of old numeric PINs*), `KDF5` recovery (*including out-of-range recorded costs being refused*), mode-metadata tampering, wrong-KEY handling, rejection of pre-v10 metadata, streaming output, and the no-replace output primitives.
+`cargo test --locked` (*requires `python3` for its isolated KEY I/O process regressions*) covers the recovery KEY codec (*Base58 test vectors, check pair, malformed input, rejection of old numeric PINs*), `KDF5` recovery (*including out-of-range recorded costs being refused*), mode-metadata tampering, wrong-KEY handling, rejection of pre-v10 metadata, streaming output, and the no-replace output primitives.
 
 ```console
 $ bash src/scripts/run_rust_tests.sh
 ```
 
-`run_rust_tests.sh` builds the release binary, runs `cargo test`, the JPEG safety tests, the platform regression suites (*golden recovery, round-trip, Reddit, X-Twitter*) and a recovery-snapshot test against it. `src/scripts/interop_matrix.sh` conceals with one binary and recovers with the other, both ways, across all four modes, and `src/scripts/parity_smoke.sh` / `parity_full.sh` compare the shared `--info` documentation.
+`run_rust_tests.sh` builds the release binary and runs `cargo test`, the JPEG safety tests, the platform regression suites (*golden recovery, round-trip, Reddit, X-Twitter*), a recovery-snapshot test, a wrong-KEY non-staging check (*under `ulimit -f`*), and a refused core-dump hardening check. `src/scripts/interop_matrix.sh` conceals with one binary and recovers with the other, both ways, across all four modes. `src/scripts/parity_smoke.sh` compares the shared `--info` documentation and verifies byte-for-byte parity of the 13 shared Reddit/X-Twitter C++ carrier source files, while `src/scripts/parity_full.sh` (*requires `ffmpeg`*) runs a full cross-binary parity suite covering `--info`, ICC/Bluesky segment structure, bidirectional conceal/recover across all four modes, wrong-KEY handling, truncated and corrupt-size inputs, filename collisions, and invalid filenames.
 
-All four scripts need the C++ ***jdvrif*** source tree. They expect a parent directory holding the C++ `src/` folder (*with its `tests/` and a `jdvrif` binary built by `src/compile_jdvrif.sh`*) and this repository checked out beside it as `rust_port/`. Set `JDVRIF_CPP_TESTS_DIR` to point `run_rust_tests.sh` at the C++ `tests/` folder elsewhere, and `JDVRIF_CPP_BIN` / `JDVRIF_RUST_BIN` to choose the binaries.
+All four scripts need the C++ ***jdvrif*** source tree. They expect a parent directory holding the C++ `src/` folder (*with its `tests/` folder inside `src/` or beside it at the parent root, and a `jdvrif` binary built by `src/compile_jdvrif.sh`*) and this repository checked out beside it as `rust_port/`. Set `JDVRIF_CPP_TESTS_DIR` to point `run_rust_tests.sh` at the C++ `tests/` folder elsewhere, and `JDVRIF_CPP_BIN` / `JDVRIF_RUST_BIN` to choose the binaries.
 
 ## Third-Party Software and Assets
 
-  ### Core applications
+### Core applications
 
-   - [libsodium](https://github.com/jedisct1/libsodium) — cryptographic random generation, Argon2id
-  key derivation and XChaCha20-Poly1305 secret streams. Dynamically linked as a system library.
-      
-      License: [ISC License](https://github.com/jedisct1/libsodium/blob/master/LICENSE)
-    
-      Copyright (c) 2013–2026 Frank Denis.
-    
- - [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) — JPEG processing and lossless transformation. Dynamically linked as a system library.
+- [libsodium](https://github.com/jedisct1/libsodium) — cryptographic random generation, Argon2id key derivation, XChaCha20-Poly1305 secret streams, the BLAKE2b recovery KEY checksum, and secure memory wiping. Dynamically linked as a system library.
 
-      This software is based in part on the work of the Independent JPEG Group.
+  License: [ISC License](https://github.com/jedisct1/libsodium/blob/master/LICENSE)
 
-      Licenses: [Independent JPEG Group License, Modified BSD 3-Clause License,
-      and zlib License](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/2.1.5/LICENSE.md).
+  Copyright (c) 2013–2026 Frank Denis.
 
-      Copyright © 1991–2020 Thomas G. Lane and Guido Vollbeding.
-   
-      Copyright © 2009–2023 D. R. Commander. All Rights Reserved.
-   
-      Copyright © 2015 Viktor Szathmáry. All Rights Reserved.
+- [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) — JPEG processing and lossless transformation. Dynamically linked as a system library.
 
-  ### Rust dependencies
+  This software is based in part on the work of the Independent JPEG Group.
 
-  - [alkali](https://github.com/tom25519/alkali) — safe Rust bindings to libsodium.
-    Uses [libsodium-sys-stable](https://github.com/jedisct1/libsodium-sys-stable).
-    
-    License: [MIT](https://github.com/jedisct1/libsodium-sys-stable/blob/master/LICENSE-MIT) / [Apache-2.0](https://github.com/jedisct1/libsodium-sys-stable/blob/master/LICENSE-APACHE)
+  Licenses: [Independent JPEG Group License, Modified BSD 3-Clause License, and zlib License](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md).
 
-  - [flate2](https://github.com/rust-lang/flate2-rs) — DEFLATE/zlib-stream compression and
-  decompression.
+  Copyright © 1991–2020 Thomas G. Lane and Guido Vollbeding.
 
-    License: [MIT](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-APACHE)
-    
-    Uses the pure-Rust [miniz_oxide](https://github.com/Frommi/miniz_oxide) backend.
-    
-    License: [MIT](https://github.com/Frommi/miniz_oxide/blob/master/LICENSE-MIT.md)
+  Copyright © 2009–2026 D. R. Commander. All Rights Reserved.
 
-  - [libc](https://github.com/rust-lang/libc) — Linux/POSIX and C FFI bindings.
-    
-    License: [MIT](https://github.com/rust-lang/libc/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/libc/blob/main/LICENSE-APACHE)
+  Copyright © 2015 Viktor Szathmáry. All Rights Reserved.
 
-  - [zeroize](https://github.com/RustCrypto/utils/tree/master/zeroize) — clearing sensitive values
-  from memory.
+### Rust dependencies
 
-    License: [MIT](https://github.com/RustCrypto/utils/blob/master/zeroize/LICENSE-MIT) / [Apache-2.0](https://github.com/RustCrypto/utils/blob/master/zeroize/LICENSE-APACHE)
+- [alkali](https://github.com/tom25519/alkali) — safe Rust bindings to libsodium.
 
-  ### Incorporated assets
+  License: [MIT](https://github.com/tom25519/alkali/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/tom25519/alkali/blob/main/LICENSE-APACHE)
 
-  - [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) — embedded Adobe-
-  compatible ICC profile.
+  Uses [libsodium-sys-stable](https://github.com/jedisct1/libsodium-sys-stable) ([MIT](https://github.com/jedisct1/libsodium-sys-stable/blob/master/LICENSE-MIT) / [Apache-2.0](https://github.com/jedisct1/libsodium-sys-stable/blob/master/LICENSE-APACHE)).
 
-    License: [CC0 1.0 Universal](https://github.com/saucecontrol/Compact-ICC-Profiles/blob/master/license)
+- [flate2](https://github.com/rust-lang/flate2-rs) — DEFLATE/zlib-stream compression and decompression.
 
-   ### Optional Bluesky posting helper
+  License: [MIT](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-APACHE)
 
-  - Bryan Newbold / ATProto Hacker Cookbook — create_bsky_post.py — Basis for the [forked](https://gist.github.com/CleasbyCode/1eb678ca1fa1975b1c1e20aeec33637e) Bluesky posting helper (src/bsky/create_bsky_post.py). 
-    For reference see the [Cookbook copy](https://github.com/bluesky-social/cookbook/blob/main/python-bsky-post/create_bsky_post.py)
+  Uses the pure-Rust [miniz_oxide](https://github.com/Frommi/miniz_oxide) backend ([MIT](https://github.com/Frommi/miniz_oxide/blob/master/LICENSE-MIT.md) / [Apache-2.0](https://github.com/Frommi/miniz_oxide/blob/master/LICENSE-APACHE.md) / [Zlib](https://github.com/Frommi/miniz_oxide/blob/master/LICENSE-ZLIB.md)).
 
-    License: [CC0 1.0 Universal](https://github.com/bluesky-social/cookbook/blob/main/LICENSE-CC0).
+- [libc](https://github.com/rust-lang/libc) — Linux/POSIX and C FFI bindings.
 
-  - Requests — HTTP and Bluesky API requests.
+  License: [MIT](https://github.com/rust-lang/libc/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/libc/blob/main/LICENSE-APACHE)
 
-    License: [Apache 2.0](https://github.com/psf/requests/blob/main/LICENSE) / [NOTICE](https://github.com/psf/requests/blob/main/NOTICE)
-    
-    Copyright 2019 Kenneth Reitz.
+- [zeroize](https://github.com/RustCrypto/utils/tree/master/zeroize) — clearing sensitive values from memory.
 
-  - Beautiful Soup 4 — HTML and Open Graph metadata parsing.
+  License: [MIT](https://github.com/RustCrypto/utils/blob/master/zeroize/LICENSE-MIT) / [Apache-2.0](https://github.com/RustCrypto/utils/blob/master/zeroize/LICENSE-APACHE)
 
-    License: [MIT](https://pypi.org/project/beautifulsoup4/)
-    
-    Copyright (c) Leonard Richardson.
+- [cc](https://github.com/rust-lang/cc-rs) (*build dependency*) — compiles the shared C++ carrier sources from `src/build.rs`.
 
-  - Pillow — Image validation, dimensions, and aspect-ratio handling.
+  License: [MIT](https://github.com/rust-lang/cc-rs/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/cc-rs/blob/main/LICENSE-APACHE)
 
-    License: [MIT-CMU](https://github.com/python-pillow/Pillow/blob/main/LICENSE)
-    
-    PIL copyright © 1997–2011 Secret Labs AB and © 1995–2011 Fredrik Lundh and contributors.
-    
-    Pillow copyright © 2010 Jeffrey “Alex” Clark and contributors.
-    
-##
+### Incorporated code and assets
 
+- [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) — embedded Adobe-compatible ICC profile.
+
+  License: [CC0 1.0 Universal](https://github.com/saucecontrol/Compact-ICC-Profiles/blob/master/license)
+
+- J-UNIWARD reference implementation (Digital Data Embedding Laboratory, Binghamton University) — source of the Daubechies-8 wavelet filter coefficients (`twitter_juniward.cpp`) and the constraint-height-7 STC submatrix constants (`twitter_stc.cpp`) used by ***-x***.
+
+  See [THIRD_PARTY_NOTICES.md](https://github.com/CleasbyCode/jdvrif-rs/blob/main/THIRD_PARTY_NOTICES.md) for attribution and the publications they come from.
+
+### Optional Bluesky posting helper
+
+- Bryan Newbold / ATProto Hacker Cookbook — `create_bsky_post.py` — Basis for the [forked](https://gist.github.com/CleasbyCode/1eb678ca1fa1975b1c1e20aeec33637e) Bluesky posting helper ([src/bsky/create_bsky_post.py](https://github.com/CleasbyCode/jdvrif-rs/blob/main/src/bsky/create_bsky_post.py)). For reference see the [Cookbook copy](https://github.com/bluesky-social/cookbook/blob/main/python-bsky-post/create_bsky_post.py).
+
+  License: [CC0 1.0 Universal](https://github.com/bluesky-social/cookbook/blob/main/LICENSE-CC0).
+
+- Requests — HTTP and Bluesky API requests.
+
+  License: [Apache 2.0](https://github.com/psf/requests/blob/main/LICENSE) / [NOTICE](https://github.com/psf/requests/blob/main/NOTICE)
+
+  Copyright 2019 Kenneth Reitz.
+
+- urllib3 — HTTP transport under Requests; pinned for bounded decompression and safe chunked reads.
+
+  License: [MIT](https://github.com/urllib3/urllib3/blob/main/LICENSE.txt)
+
+  Copyright (c) 2008-2020 Andrey Petrov and contributors.
+
+- idna — IDNA2008/UTS46 encoding of internationalised hostnames.
+
+  License: [BSD 3-Clause](https://github.com/kjd/idna/blob/master/LICENSE.md)
+
+  Copyright (c) 2013-2026, Kim Davies and contributors.
+
+- chardet — charset detection for link-card pages that declare none.
+
+  License: [0BSD](https://github.com/chardet/chardet/blob/main/LICENSE)
+
+  Copyright (c) 2026 Dan Blanchard.
+
+- Pillow — Image validation, dimensions, and aspect-ratio handling.
+
+  License: [MIT-CMU](https://github.com/python-pillow/Pillow/blob/main/LICENSE)
+
+  PIL copyright © 1997–2011 Secret Labs AB and © 1995–2011 Fredrik Lundh and contributors.
+
+  Pillow copyright © 2010 Jeffrey “Alex” Clark and contributors.

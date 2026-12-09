@@ -1,1 +1,5 @@
 Conceal operation failed. Reference: 6e5ad52d0363
+nick@mx:~/jdvrif_steg/bx_jrif_src_web
+$ ldd ./jdv_in | grep jpeg
+	libturbojpeg.so.0 => /lib/x86_64-linux-gnu/libturbojpeg.so.0 (0x00007f449d33c000)
+	libjpeg.so.62 => /lib/x86_64-linux-gnu/libjpeg.so.62 (0x00007f449d2a5000)

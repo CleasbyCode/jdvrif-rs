@@ -21,3 +21,8 @@ zeroize = "1"
 
 [build-dependencies]
 cc = "1.2.63"
+
+[profile.compact]
+inherits = "release"
+opt-level = "s"
+strip = "symbols"

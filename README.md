@@ -21,16 +21,15 @@ The [web edition](https://cleasbycode.co.uk/jdvrif/app/) runs separately from th
 
 ## How jdvrif-rs conceals data
 
-Choose a mode according to how the recipient will obtain the JPEG. If you can send the original file unchanged, start with default mode. A service that strips metadata can destroy the payload in the first two modes. Re-encoding can damage data embedded in JPEG coefficients too.
+Choose a mode according to how the recipient will obtain the JPEG. If you can send the original file unchanged, start with default mode. A service that strips metadata can destroy the payload in default mode. Re-encoding can damage data embedded in JPEG coefficients too.
 
 | Mode | Where the encrypted data goes | Intended use |
 | --- | --- | --- |
 | Default | ICC profile segments (APP2) | Original JPEGs and services that preserve the required segments |
-| `-b` | Framed EXIF, Photoshop and XMP segments | Legacy Bluesky format |
 | `-r` | Luminance DCT coefficients using [QIM](https://ieeexplore.ieee.org/document/923725) | Reddit recompression tests and eligible Mastodon images |
 | `-x` | DCT coefficients using [J-UNIWARD](https://doi.org/10.1186/1687-417X-2014-1) and [syndrome-trellis coding](https://doi.org/10.1109/TIFS.2011.2134094) | X-Twitter when the default ICC budget is too small |
 
-**All four modes** can use the [Bluesky original-image workflow](#posting-and-downloading-bluesky-images) within the helper's limits. See [Compatible Platforms](#compatible-platforms) for the checks made by the CLI.
+**All three modes** can use the [Bluesky original-image workflow](#posting-and-downloading-bluesky-images) within the helper's limits. See [Compatible Platforms](#compatible-platforms) for the checks made by the CLI.
 
 For `-r` the program prepares a baseline Q75 4:2:0 carrier, reusing suitable JPEG data when possible. Larger dimensions provide more blocks. Image content and the effects of recompression determine how much of that theoretical capacity is usable.
 
@@ -38,7 +37,7 @@ For `-x` choose a detailed, high-quality cover. The program prepares a progressi
 
 The ***-r*** and ***-x*** carriers encrypt your data and key its location to your recovery KEY using ***Argon2id***, but embedding still alters the image's DCT statistics, so dedicated steganalysis may reveal that an image carries hidden data.
 
-This release supports the **jdvrif v10** image format. For images made with v9.x or earlier using numeric PINs, use the corresponding legacy release.
+This release supports the **jdvrif v10** image format. For images made with v9.x or earlier using numeric PINs, use the corresponding legacy release. Images made with the removed Bluesky option (`-b`, v10.0 and earlier) can only be recovered with the release that made them.
 
 Both DCT modes carry far less data than the default mode, so use ***capsize*** to measure a cover image before choosing a payload (see [Checking capacity](#checking-capacity-with-capsize)).
 
@@ -73,12 +72,14 @@ The `-r` and `-x` carriers use C++ threads and honour `OMP_NUM_THREADS` and `OMP
 
 Compression has its own thread limit. Files of 16 MiB or more can use parallel deflation with at least two CPUs. Set `JDVRIF_DEFLATE_THREADS` at run time to a positive integer to cap the team, up to 32 threads and the available CPUs. Use `JDVRIF_DEFLATE_THREADS=1` to disable parallel deflation.
 
+Those files are compressed in independent 1 MiB slices, so recovery can decompress them on several threads as well (up to eight, within the same setting). The result is still a standard zlib stream. Images from C++ v10 releases whose slices share history are recovered on one thread as before.
+
 ## Usage
 
 ```console
 $ jdvrif-rs
 
-Usage: jdvrif-rs conceal [-b|-r|-x] <cover_image> <secret_file>
+Usage: jdvrif-rs conceal [-r|-x] <cover_image> <secret_file>
        jdvrif-rs recover <cover_image>
        jdvrif-rs capsize [-r|-x] <cover_image>
        jdvrif-rs --info
@@ -128,7 +129,7 @@ Enter the KEY from your own run when prompted. Recovery avoids overwriting exist
 
 - Use a grayscale, YCbCr or RGB JPEG (`.jpg`, `.jpeg` or `.jfif`) at least 400 pixels on each side. Convert CMYK/YCCK to RGB first. For `-r`, the 192 header bits have 17 copies each, so `ceil(width / 8) × ceil(height / 8)` must be at least 3,264. The smallest square meeting that condition is 457×457, or 464×464 for whole blocks. Passing this check alone does not ensure usable capacity.
 
-- The maximum dimensions are 4096×4096 in default, `-b` and `-x` modes and 8192×8192 in `-r` mode.
+- The maximum dimensions are 4096×4096 in default and `-x` modes and 8192×8192 in `-r` mode.
 
 - Default mode rejects estimated JPEG quality above Q97. Re-save at lower quality if needed.
 
@@ -138,7 +139,7 @@ Enter the KEY from your own run when prompted. Recovery avoids overwriting exist
 
 ### Automatic compression
 
-Default, `-r` and `-x` modes keep the smaller of the original file and its compressed form. Legacy `-b` always stores a compressed stream.
+Default, `-r` and `-x` modes keep the smaller of the original file and its compressed form.
 
 In default mode, when the original file fits, the program may skip compression. From 2 MiB it can test up to 16 staggered 32 KiB samples in two passes, checking individual and overall savings. Above 10 MiB a recognised compressed-stream header (such as JPEG, PNG or gzip) can trigger an immediate skip. Containers such as ZIP and MP4 still undergo sampling. The check uses file contents, regardless of extension. If raw storage would exceed the output budget, the program attempts compression anyway.
 
@@ -159,14 +160,14 @@ The input cover may be up to 8 MiB. The prepared cover must fit within 4 MiB. JP
 
 | Destination | Checks used by the CLI for default mode |
 | --- | --- |
-| X-Twitter | Progressive JPEG, finished size (output image) ≤ 5 MiB and first ICC segment ≤ 10,240 bytes |
-| Tumblr | Finished size ≤ 5 MiB and first ICC segment ≤ 65,534 bytes |
-| Mastodon | Finished size ≤ 16 MiB and at most 100 ICC segments (6 MiB) |
+| X-Twitter | Progressive JPEG, finished size ≤ 5 MiB and first ICC segment ≤ 10,240 bytes |
+| Tumblr | First ICC segment ≤ 65,534 bytes |
+| Mastodon | Finished size ≤ 16 MiB and at most 100 ICC segments |
 | Pixelfed | Finished size ≤ 15 MiB |
 | PostImage and ImgBB | Finished size ≤ 32 MiB |
 | ImgPile | Finished size ≤ 100 MiB |
 | Flickr | Finished size ≤ 200 MiB |
-| Bluesky | Finished size ≤ 2,000,000 bytes (1.9 MiB). The helper (*create_bsky_post.py*) also checks dimensions and pixel count. You must always use the helper script to post images to Bluesky.|
+| Bluesky | Finished size ≤ 2,000,000 bytes. The helper also checks dimensions and pixel count. |
 
 An ICC segment includes the profile and framing. For example, the default template leaves up to **9,393 encrypted bytes** under the X-Twitter segment limit, or **9,351 stored bytes** with a 20-byte filename and one frame. A retained source profile can change that budget.
 
@@ -175,7 +176,6 @@ Check the service's own limits as well. [Mastodon instances](https://docs.joinma
 ### Other modes and upload limits
 
 - **Bluesky, all modes.** Use the [original-image workflow](#posting-and-downloading-bluesky-images). The helper accepts at most **2,000,000 bytes**, **40,000,000 pixels** and **16,384 pixels per side**. An 8192×8192 JPEG fails the pixel check even if its byte count fits.
-- **Legacy Bluesky (`-b`).** The input cover can be up to 8 MiB. The prepared cover, segment headers, Base64 expansion for XMP overflow and encrypted data must fit together in 2,000,000 bytes. The encrypted payload alone has a ceiling of **175,245 bytes**, including filename and encryption framing. A larger prepared cover leaves less room.
 - **Reddit (`-r`).** The input cover, secret file and finished JPEG must each fit within 20 MiB. The usable payload is usually much smaller. The Mastodon check for this mode requires both a finished size ≤ 16 MiB and at most 8,294,400 pixels. The default-mode Mastodon check does not test pixel count.
 - **X-Twitter (`-x`).** The input cover, secret file and finished JPEG must each fit within 5 MiB. Capacity depends on the image, so measure it before choosing a payload.
 
@@ -230,10 +230,10 @@ Open the full-size X-Twitter image before downloading it and check recovery. You
 
 ### Posting and downloading Bluesky images
 
-Use an eligible JPEG from **any mode**. The following example uses the legacy `-b` format. Run the commands from the Rust repository root in Bash.
+Use an eligible JPEG from **any mode**. Run the commands from the Rust repository root in Bash.
 
 ```console
-$ jdvrif-rs conceal -b my_image.jpg hidden.doc
+$ jdvrif-rs conceal my_image.jpg hidden.doc
 ```
 
 Use [create_bsky_post.py](src/bsky/create_bsky_post.py) to upload the original bytes. Other clients may process the file before upload. The helper links to the [original blob](https://atproto.com/specs/blob) on the account’s Personal Data Server (PDS). A processed preview may have lost metadata or changed coefficients.
@@ -246,7 +246,7 @@ $ source .venv/bin/activate
 $ python -m pip install -r src/bsky/requirements.txt
 $ read -rp 'JPEG path: ' image
 
-$ export ATP_AUTH_HANDLE='your-handle.bsky.social'
+$ export ATP_AUTH_HANDLE='you.bsky.social'
 $ read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
 
 $ python3 src/bsky/create_bsky_post.py "Steg image test" \
@@ -312,11 +312,11 @@ https://github.com/user-attachments/assets/1daef508-d304-491f-bfe2-2cdbb5d62081
 
 ## Differences from the C++ implementation
 
-Both builds can recover v10 images from the other build in all four modes.
+Both builds can recover v10 images from the other build in all three modes.
 
 - **Crypto.** The [alkali](https://github.com/tom25519/alkali) bindings provide the same libsodium Argon2id and secretstream primitives as the C++ build. Both use the v10 `KDF5` layout described below.
 
-- **Compression.** Rust uses flate2 with miniz_oxide. For smaller inputs it can keep the compressed result in memory. When compression runs on inputs of at least 16 MiB, it can process 1 MiB slices in parallel. The C++ build uses zlib and also has a whole-buffer libdeflate path capped at 128 MiB. Both emit RFC 1950 streams, so compressed sizes can differ without affecting recovery.
+- **Compression.** Rust uses flate2 with miniz_oxide. For smaller inputs it can keep the compressed result in memory. When compression runs on inputs of at least 16 MiB, it can process 1 MiB slices in parallel, and recovery can inflate them in parallel. The C++ build deflates with zlib, inflates slices with libdeflate and also has a whole-buffer libdeflate path capped at 128 MiB. Both emit RFC 1950 streams, so compressed sizes can differ without affecting recovery.
 
 - **Carrier code.** The ***-r*** and ***-x*** carriers are the C++ sources from ***jdvrif***, kept in `src/` beside the Rust code and compiled by `src/build.rs` behind a narrow C ABI. Rust keeps ownership of CLI validation, compression, key derivation, encryption, envelope construction, KEY handling, decryption, output naming and staging; the bridges are limited to libjpeg pixel/DCT and adaptive-carrier operations.
 
@@ -366,7 +366,7 @@ When a KEY is entered, spaces, tabs and `-` are ignored and letters are case-sen
 
 Conceal uses libsodium's `INTERACTIVE` preset of two passes and 64 MiB (67,108,864 bytes, encoded as `04 00 00 00`). Recovery accepts 1–16 passes and 8,192–536,870,912 bytes inclusive, subject to local limits. It rejects the reserved carrier salt.
 
-In default and `-b` modes, recovery checks recorded costs before prompting for the KEY. In `-r` and `-x` it first needs the KEY to locate the envelope. It then validates the recorded costs before deriving the payload key.
+In default mode, recovery checks recorded costs before prompting for the KEY. In `-r` and `-x` it first needs the KEY to locate the envelope. It then validates the recorded costs before deriving the payload key.
 
 ***Carrier key (-r and -x)*** — the first 16 bytes of Argon2id(password = the 16 key bytes, salt = ASCII `jdvrif-carrierv3`, opslimit 2, memlimit 64 MiB, 32-byte output). For key bytes `000102…0f` it is `f3559f3f621bca57b955a0c2a772c7e1`.
 
@@ -414,7 +414,7 @@ Set `JDVRIF_STRICT_HARDENING=1` to require core-dump protection and key-page loc
 
 The cover image is public. Default mode removes EXIF, XMP and comments, but can retain a suitable source ICC profile up to 716 bytes. Its description, copyright, device and creator fields can remain readable. The writer updates the profile size, clears the profile ID and reserved bytes and uses part of the header for framing. Inspect or replace the source profile before publishing if its text is sensitive.
 
-Larger matrix/curve profiles can be rebuilt from colour measurements without the original descriptive text. Some profiles require pixel conversion to sRGB or sGray, which can re-encode the image. The `-b`, `-r` and `-x` modes do not carry the source ICC profile.
+Larger matrix/curve profiles can be rebuilt from colour measurements without the original descriptive text. Some profiles require pixel conversion to sRGB or sGray, which can re-encode the image. The `-r` and `-x` modes do not carry the source ICC profile.
 
 The concealment status line identifies the treatment applied to the profile.
 
@@ -429,7 +429,7 @@ The secret filename and data are encrypted. The public profile tags describe the
 
 The built-in limits are 512 MiB of Argon2id memory, 16 passes and 3 GiB of recovered output. A valid image can require resources up to those limits. Batch jobs can lower the ceilings for memory and output size.
 
-- `JDVRIF_MAX_KDF_MEMORY_MIB=N` limits the memory per Argon2id derivation to N MiB. Default and `-b` recovery can reject excessive recorded costs before the KEY prompt. In `-r` and `-x` recovery the recorded costs are available only after locating the envelope with the KEY. Setting N below 64 blocks concealment and both coefficient-based recovery modes up front because their fixed derivations require 64 MiB.
+- `JDVRIF_MAX_KDF_MEMORY_MIB=N` limits the memory per Argon2id derivation to N MiB. Default recovery can reject excessive recorded costs before the KEY prompt. In `-r` and `-x` recovery the recorded costs are available only after locating the envelope with the KEY. Setting N below 64 blocks concealment and both coefficient-based recovery modes up front because their fixed derivations require 64 MiB.
 - `JDVRIF_MAX_RECOVERED_BYTES=N` — the most recovered output, in bytes, for stored-uncompressed and compressed payloads alike. Recovery stops as soon as the running total would pass N, and no recovered file is published.
 
 Both variables accept positive whole numbers. Unset or empty values leave the built-in limits in effect. A suffix, sign or zero stops the run. These limits apply per stage. Account separately for codec buffers, staging space and concurrent jobs. Limit concurrency with a job queue or a command such as `xargs -P 2`.
@@ -467,7 +467,7 @@ The scripts have different prerequisites. Run each with `bash src/scripts/<scrip
 | [run_rust_tests.sh](src/scripts/run_rust_tests.sh) | Builds the release binary and runs Cargo, JPEG safety, golden, round-trip, Reddit, X-Twitter and recovery hardening tests. Requires the C++ test scripts and data. Set `JDVRIF_CPP_TESTS_DIR` to override their location. |
 | [parity_smoke.sh](src/scripts/parity_smoke.sh) | Builds Rust, compares shared `--info` text and checks 18 shared C++ carrier files byte for byte. Requires both source trees in the layout above and the C++ binary. |
 | [parity_full.sh](src/scripts/parity_full.sh) | Checks both binaries, segment layouts, bidirectional recovery, malformed inputs and filename handling. Requires FFmpeg. Use `--no-build` to reuse the Rust executable. |
-| [interop_matrix.sh](src/scripts/interop_matrix.sh) | Tests all four modes in both directions. With prebuilt binaries and cover images, set `JDVRIF_CPP_BIN`, `JDVRIF_RUST_BIN` and `COVER_DIR` to their locations. |
+| [interop_matrix.sh](src/scripts/interop_matrix.sh) | Tests all three modes in both directions. With prebuilt binaries and cover images, set `JDVRIF_CPP_BIN`, `JDVRIF_RUST_BIN` and `COVER_DIR` to their locations. |
 
 ## Third-Party Software and Assets
 

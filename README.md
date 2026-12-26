@@ -61,7 +61,7 @@ $ cd jdvrif-rs
 
 $ cargo build --release --locked
 
-$ sudo cp target/release/jdvrif-rs /usr/local/bin
+$ sudo cp target/release/jdvrif-rs /usr/bin
 ```
 
 If your distribution ships GCC 14 as a versioned package, install `g++-14` and build with `CXX=g++-14 cargo build --release --locked`.

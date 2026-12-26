@@ -1,0 +1,27 @@
+Important
+
+The Reddit option will use the QIM steganography method (JPEG DCT-domain Quantization Index Modulation).
+
+To maximise storage capacity for this method, use cover images with large dimension sizes: 1024x1024, 2048x2048, 4096x4096, 8192x8192 (max), etc.
+
+Quality of cover image is not important for this method and should be kept basic for the largest dimensions to help minimise cover image file size.
+
+Use the Capsize feature to check your image for available storage capacity.
+
+If the output image created with this method is no greater than 2,000,000 Bytes (~1.9MiB), you can also share the image on Bluesky. Note: You must use the 'create_bsky_post.py' script (found in the repo src/bsky folder) to post the image to Bluesky.
+
+Important
+
+The Reddit option will use the QIM steganography method (JPEG DCT-domain Quantization Index Modulation).
+
+To maximise storage capacity for this method, use cover images with large dimension sizes: 1024x1024, 2048x2048, 4096x4096, 8192x8192 (max), etc.
+
+Quality of cover image is not important for this method and should be kept basic for the largest dimensions to help minimise cover image file size.
+
+Use the Capsize feature to check your image for available storage capacity.
+
+If the output image created with this method is no greater than 16MiB and the dimensions are no greater than ~8.3 MP (3840×2160px), you can also share the image on Mastodon.
+
+If the output image created with this method is no greater than 2,000,000 Bytes (~1.9MiB), you can also share the image on *Bluesky.
+*You must use the 'create_bsky_post.py' script (found in the repo src/bsky folder) to post the image to Bluesky.
+ 

@@ -47,21 +47,20 @@ Both DCT modes carry far less data than the default mode, so use ***capsize*** t
 
 Install Git, pkg-config, libsodium and libjpeg-turbo (both APIs). The [alkali](https://github.com/tom25519/alkali) bindings use libsodium. Compression uses flate2 with miniz_oxide, so no system zlib is required.
 
-```console
-$ sudo apt update
-$ sudo apt install git g++ curl pkg-config libsodium-dev libturbojpeg0-dev libjpeg-dev
+```sh
+sudo apt update
+sudo apt install git g++ curl libsodium-dev libturbojpeg0-dev libjpeg-dev
 
-$ g++ --version   # confirm the reported version is 14 or newer
+g++ --version   # confirm the reported version is 14 or newer
 
-$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-$ source "$HOME/.cargo/env"
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
 
-$ git clone https://github.com/CleasbyCode/jdvrif-rs.git
-$ cd jdvrif-rs
+git clone https://github.com/CleasbyCode/jdvrif-rs.git
+cd jdvrif-rs
 
-$ cargo build --release --locked
-
-$ sudo cp target/release/jdvrif-rs /usr/bin
+cargo build --release --locked
+sudo cp target/release/jdvrif-rs /usr/bin
 ```
 
 If your distribution ships GCC 14 as a versioned package, install `g++-14` and build with `CXX=g++-14 cargo build --release --locked`.
@@ -76,7 +75,7 @@ Those files are compressed in independent 1 MiB slices, so recovery can decompre
 
 ## Usage
 
-```console
+```text
 $ jdvrif-rs
 
 Usage: jdvrif-rs conceal [-r|-x] <cover_image> <secret_file>
@@ -91,7 +90,7 @@ Run `jdvrif-rs --info` for the full built-in guide to modes, platform options an
 
 This Bash example uses a local JPEG named `cover.jpg`. The excerpts below come from a run with the C++ project's `tests/testdata/covers/cover_default.jpg` copied to that name. Use a fresh directory. Use the filename and KEY printed by your own run.
 
-```console
+```text
 $ printf 'This is a sample line.\n%.0s' {1..256} > message.txt
 $ jdvrif-rs conceal cover.jpg message.txt
 Compressing data file...
@@ -191,7 +190,7 @@ https://github.com/user-attachments/assets/fc454d42-0240-4864-b44b-ce5ef7cfd94c
 
 Here is an excerpt using the same `cover.jpg` as in the [worked example](#conceal-and-recover-a-file).
 
-```console
+```text
 $ jdvrif-rs capsize -r cover.jpg
 
 Reddit capacity check for conceal -r mode only.
@@ -212,8 +211,8 @@ Use the **recommended stored payload** for planning. In this example the conserv
 
 For Reddit, prepare the QIM carrier with `-r`.
 
-```console
-$ jdvrif-rs conceal -r my_image.jpg hidden.doc
+```sh
+jdvrif-rs conceal -r my_image.jpg hidden.doc
 ```
 
 For recovery, open the full-size Reddit image before saving it. Avoid thumbnails and test the downloaded file. The same JPEG may also qualify for Mastodon or the Bluesky original-image workflow.
@@ -222,8 +221,8 @@ https://github.com/user-attachments/assets/ead3c34c-dd9a-4018-9ea3-0746fbdfdb8b
 
 For X-Twitter, use `-x` to embed data in coefficients when the default ICC budget is too small.
 
-```console
-$ jdvrif-rs conceal -x my_image.jpg hidden.doc
+```sh
+jdvrif-rs conceal -x my_image.jpg hidden.doc
 ```
 
 Open the full-size X-Twitter image before downloading it and check recovery. You can also share an eligible `-x` image using the Bluesky original-image workflow.
@@ -232,29 +231,29 @@ Open the full-size X-Twitter image before downloading it and check recovery. You
 
 Use an eligible JPEG from **any mode**. Run the commands from the Rust repository root in Bash.
 
-```console
-$ jdvrif-rs conceal my_image.jpg hidden.doc
+```sh
+jdvrif-rs conceal my_image.jpg hidden.doc
 ```
 
 Use [create_bsky_post.py](src/bsky/create_bsky_post.py) to upload the original bytes. Other clients may process the file before upload. The helper links to the [original blob](https://atproto.com/specs/blob) on the account’s Personal Data Server (PDS). A processed preview may have lost metadata or changed coefficients.
 
 Install Python 3.11+ with pip and venv (on Debian-based systems, `sudo apt install python3 python3-pip python3-venv curl`). The optional receipt command uses curl and Python 3 to verify the original. Create an [app password](https://bsky.app/settings/app-passwords). When prompted for the JPEG path, enter the filename printed by your own `conceal` command.
 
-```console
-$ python3 -m venv .venv
-$ source .venv/bin/activate
-$ python -m pip install -r src/bsky/requirements.txt
-$ read -rp 'JPEG path: ' image
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r src/bsky/requirements.txt
+read -rp 'JPEG path: ' image
 
-$ export ATP_AUTH_HANDLE='you.bsky.social'
-$ read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
+export ATP_AUTH_HANDLE='you.bsky.social'
+read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
 
-$ python3 src/bsky/create_bsky_post.py "Steg image test" \
+python3 src/bsky/create_bsky_post.py "Steg image test" \
     --image "$image" \
     --alt-text "Description of the image" \
     --original-link-in-post
 
-$ unset ATP_AUTH_PASSWORD
+unset ATP_AUTH_PASSWORD
 ```
 
 With `--original-link-in-post`, the script preserves any non-empty post text, adds a blank line when text is present, and appends:
@@ -450,14 +449,14 @@ jdvrif/
 
 Run the following commands from `rust_port/` with Python 3 and Bash installed.
 
-```console
-$ cargo test --locked
+```sh
+cargo test --locked
 ```
 
 The tests cover the KEY codec and terminal input, recorded KDF costs, tampering, incorrect KEYs, rejection of old metadata, compression, streaming and file publication. If the terminal tests time out under parallel load, try `cargo test --locked -- --test-threads=1`.
 
-```console
-$ bash src/scripts/run_rust_tests.sh
+```sh
+bash src/scripts/run_rust_tests.sh
 ```
 
 The scripts have different prerequisites. Run each with `bash src/scripts/<script-name>` from the Rust project root.

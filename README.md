@@ -49,7 +49,7 @@ Install Git, pkg-config, libsodium and libjpeg-turbo (both APIs). The [alkali](h
 
 ```sh
 sudo apt update
-sudo apt install git g++ curl libsodium-dev libturbojpeg0-dev libjpeg-dev
+sudo apt install git g++ curl pkg-config libsodium-dev libturbojpeg0-dev libjpeg-dev
 
 g++ --version   # confirm the reported version is 14 or newer
 

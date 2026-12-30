@@ -245,7 +245,7 @@ source .venv/bin/activate
 python -m pip install -r src/bsky/requirements.txt
 read -rp 'JPEG path: ' image
 
-export ATP_AUTH_HANDLE='you.bsky.social'
+export ATP_AUTH_HANDLE='your-handle.bsky.social'
 read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
 
 python3 src/bsky/create_bsky_post.py "Your post body text here..." \
